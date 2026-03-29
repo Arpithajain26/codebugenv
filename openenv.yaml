@@ -1,0 +1,148 @@
+name: CodeBugEnv
+version: "1.0.0"
+description: >
+  A real-world OpenEnv environment where AI agents detect and fix software bugs.
+  Tasks range from simple syntax errors to complex security vulnerabilities.
+  Designed to evaluate code reasoning, bug detection, and secure coding skills.
+
+author: "CodeBugEnv Team"
+license: MIT
+tags:
+  - code
+  - debugging
+  - security
+  - software-engineering
+  - python
+
+environment:
+  type: text
+  stateful: true
+  episode_based: true
+  max_steps: 5
+
+observation_space:
+  type: object
+  properties:
+    episode_id:
+      type: string
+      description: Unique identifier for the current episode
+    task_id:
+      type: string
+      description: Identifier of the active task
+    task_description:
+      type: string
+      description: Natural language description of what needs to be fixed
+    buggy_code:
+      type: string
+      description: The code containing one or more bugs to be fixed
+    language:
+      type: string
+      description: Programming language of the buggy code (always "python")
+    difficulty:
+      type: string
+      enum: [easy, medium, hard]
+      description: Task difficulty level
+    step:
+      type: integer
+      description: Current step number within the episode
+    max_steps:
+      type: integer
+      description: Maximum steps allowed per episode
+    done:
+      type: boolean
+      description: Whether the episode has ended
+    total_reward:
+      type: number
+      description: Cumulative reward earned so far
+    hints:
+      type: array
+      items:
+        type: string
+      description: List of available hints (revealed one at a time)
+    context:
+      type: string
+      description: Additional context about the real-world use case
+
+action_space:
+  type: object
+  properties:
+    action:
+      type: string
+      description: The agent's action — either fixed code, analysis text, or empty string for hints
+    action_type:
+      type: string
+      enum: [submit_fix, request_hint, analyze]
+      description: >
+        submit_fix: Submit the fixed code for grading (ends episode).
+        request_hint: Request a hint (costs -0.05 reward).
+        analyze: Signal that the agent is analyzing (small +0.01 reward).
+
+reward:
+  type: continuous
+  range: [-0.05, 1.0]
+  description: >
+    submit_fix: Grader score in [0.0, 1.0] based on correctness and quality.
+    request_hint: -0.05 penalty per hint.
+    analyze: +0.01 per analysis step.
+  shaping: >
+    Partial credit is awarded for partial fixes.
+    Easy grader rewards each passing test case individually.
+    Medium grader rewards each fixed bug category independently.
+    Hard grader rewards each identified and fixed vulnerability separately.
+
+tasks:
+  - id: task_easy
+    name: "Fix Factorial Function"
+    difficulty: easy
+    description: >
+      Fix 3 bugs in a Python factorial function (syntax error, wrong base case, off-by-one in range).
+    grader: deterministic
+    score_range: [0.0, 1.0]
+    expected_baseline_score: 0.85
+
+  - id: task_medium
+    name: "Fix Stack Data Structure"
+    difficulty: medium
+    description: >
+      Fix 7 bugs in a Python Stack class (wrong data structure, broken LIFO semantics,
+      silent failures instead of exceptions, inverted is_empty logic).
+    grader: deterministic
+    score_range: [0.0, 1.0]
+    expected_baseline_score: 0.65
+
+  - id: task_hard
+    name: "Fix Security Vulnerabilities in Flask API"
+    difficulty: hard
+    description: >
+      Identify and fix 5+ security vulnerabilities in a Flask web endpoint
+      (SQL injection, missing input validation, data exposure, verbose errors, debug mode).
+    grader: deterministic
+    score_range: [0.0, 1.0]
+    expected_baseline_score: 0.40
+
+endpoints:
+  reset:
+    method: POST
+    path: /reset
+    description: Start a new episode
+  step:
+    method: POST
+    path: /step
+    description: Take an action and receive reward
+  state:
+    method: GET
+    path: /state
+    description: Get current environment state
+  health:
+    method: GET
+    path: /health
+    description: Health check
+
+baseline:
+  script: inference.py
+  runtime_limit_minutes: 20
+  required_env_vars:
+    - API_BASE_URL
+    - MODEL_NAME
+    - HF_TOKEN
+  llm_client: openai
